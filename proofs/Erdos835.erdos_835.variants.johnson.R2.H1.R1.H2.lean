@@ -6,30 +6,6 @@ namespace MissingColors
 
 open Finset
 
-private theorem even_of_involution {A : Type*} [Fintype A] [LinearOrder A]
-    (τ : A → A) (hτ : Function.Involutive τ) (hne : ∀ a, τ a ≠ a) :
-    Even (Fintype.card A) := by
-  let L := univ.filter fun a : A => a < τ a
-  let R := univ.filter fun a : A => τ a < a
-  have hLR : L.card ≤ R.card := by
-    refine card_le_card_of_injOn τ ?_ hτ.injective.injOn
-    intro a ha
-    have h := (mem_filter.mp (show a ∈ L from ha)).2
-    exact mem_filter.mpr ⟨mem_univ _, by rw [hτ]; exact h⟩
-  have hRL : R.card ≤ L.card := by
-    refine card_le_card_of_injOn τ ?_ hτ.injective.injOn
-    intro a ha
-    have h := (mem_filter.mp (show a ∈ R from ha)).2
-    exact mem_filter.mpr ⟨mem_univ _, by rw [hτ]; exact h⟩
-  have hother : univ.filter (fun a : A => ¬ a < τ a) = R := by
-    ext a
-    simp only [R, mem_filter, mem_univ, true_and, not_lt]
-    exact ⟨fun h => lt_of_le_of_ne h (hne a), le_of_lt⟩
-  have hsum := (univ : Finset A).card_filter_add_card_filter_not (fun a => a < τ a)
-  change L.card + (univ.filter fun a : A => ¬ a < τ a).card = (univ : Finset A).card at hsum
-  rw [hother, card_univ] at hsum
-  exact ⟨L.card, by omega⟩
-
 theorem injective (p : ℕ) (hp : Odd p) (Q : Finset (Fin (2*p-3))) (hQ : Q.card = p)
     (e : Fin (2*p-3) → Fin (2*p-3) → Fin p)
     (hsym : ∀ a ∈ Q, ∀ b ∈ Q, e a b = e b a)
@@ -72,9 +48,10 @@ theorem injective (p : ℕ) (hp : Odd p) (Q : Finset (Fin (2*p-3))) (hQ : Q.card
       have ht₂ : a.val ≠ (τ a).val := fun h => hne a (Subtype.ext h.symm)
       exact hlocal (τ a) (τ a).property (τ (τ a)) (τ (τ a)).property a a.property ht₁ ht₂ hne'
         ((hcolor (τ a)).trans ((hsym (τ a) (τ a).property a a.property).trans (hcolor a)).symm)
-    have heven := even_of_involution τ hinv hne
-    rw [Fintype.card_coe, hQ] at heven
-    exact (Nat.not_even_iff_odd.mpr hp) heven
+    obtain ⟨a, ha⟩ := Equiv.Perm.exists_fixed_point_of_prime (p := 2) (n := 1)
+      (σ := Function.Involutive.toPerm τ hinv) (by rw [Fintype.card_coe, hQ]; exact hp.not_two_dvd_nat)
+      (by ext a; simp [sq, hinv a])
+    exact hne a ha
   have hcards : Fintype.card Q = Fintype.card (Fin p) := by rw [Fintype.card_coe, hQ, Fintype.card_fin]
   have hinj := ((Fintype.bijective_iff_surjective_and_card F).mpr ⟨hs, hcards⟩).1
   intro a ha b hb h
